@@ -8,12 +8,15 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from .database import engine
 from .schemas import EnrollmentCreate
+from .section_filters import filter_sections
+from .demo_guard import demo_read_only_guard
 logger = logging.getLogger(__name__)
 app = FastAPI(
     title="CourseHub API",
     version="0.3.0",
     description="API thuc hanh Buoi 3 - Co so du lieu Web va he thong thong tin",
 )
+app.middleware("http")(demo_read_only_guard)
 
 # Buổi 5: chỉ cho phép frontend local gọi API qua trình duyệt.
 app.add_middleware(
@@ -146,7 +149,11 @@ def list_sections(
     with engine.connect() as connection:
         rows = connection.execute(text(sql), params).mappings().all()
 
-    return [dict(row) for row in rows]
+    return filter_sections(
+        [dict(row) for row in rows],
+        course_code=course_code,
+        available_only=available_only,
+    )
 
 @app.get("/students/{student_id}/enrollments")
 def list_student_enrollments(student_id: str) -> list[dict[str, object]]:
